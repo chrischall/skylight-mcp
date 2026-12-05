@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.8.1](https://github.com/chrischall/skylight-mcp/compare/v1.8.0...v1.8.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#297](https://github.com/chrischall/skylight-mcp/issues/297)) ([6a86182](https://github.com/chrischall/skylight-mcp/commit/6a861829ef8daac17e4efaa4d3c36f8b3f4afba2))
+* **deps:** bump @chrischall/mcp-utils ([#289](https://github.com/chrischall/skylight-mcp/issues/289)) ([a310a41](https://github.com/chrischall/skylight-mcp/commit/a310a41c1876baa9474dd5c8e4707f61fc901712))
+* **deps:** bump cross-spawn ([#294](https://github.com/chrischall/skylight-mcp/issues/294)) ([aab79ef](https://github.com/chrischall/skylight-mcp/commit/aab79ef3e054e8884118bd518b86b2f2ccb1f271))
+* **deps:** bump mcp-utils to 3.13.1 and address 3.13 kit review follow-ups ([#299](https://github.com/chrischall/skylight-mcp/issues/299)) ([5187a8e](https://github.com/chrischall/skylight-mcp/commit/5187a8e1c467a014f50f1e52eee73f5a9281746e))
+
 ## [1.8.0](https://github.com/chrischall/skylight-mcp/compare/v1.7.1...v1.8.0) (2026-11-20)
 
 
