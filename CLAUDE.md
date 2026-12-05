@@ -154,7 +154,12 @@ runner.
   `registerUploadSlotsTool` (`@chrischall/mcp-utils/export`): it mints signed
   PUT URLs and refuses a type the photo tools would refuse, so a bad
   filename fails before the caller uploads anything. Without a blob store it
-  refuses, naming `image_path` / `image_inline`.
+  refuses, naming `image_path` / `image_inline`. Since mcp-utils 3.13 the
+  result is `{ slots, maxBytes }` (the old `next` field is gone; the
+  PUT-then-`image_blob_key` steps live in the shared tool description) and the
+  no-store fallback is the error's `hint`, which `createMcpServer` renders as
+  `message\n\nHint: …`. `tests/protocol.test.ts` pins both through a real
+  `tools/list` / `tools/call`.
 - **Inline is for small files.** mcp-host caps a request at ~9.9 MiB, so the
   descriptions steer hosted callers to the slot flow.
 - **Confirm + blob lifecycle.** The preview resolves the file (reading the
