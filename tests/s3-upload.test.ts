@@ -16,7 +16,8 @@ function xml(tag: string, val: string) { return `<${tag}>${val}</${tag}>`; }
 /** A fetch mock that plays the create → upload-part → complete sequence. */
 function s3Mock(opts: { partEtag?: string | null; completeBody?: string; createBody?: string } = {}) {
   const calls: Array<{ method: string; url: string; headers: Record<string, string>; body: unknown }> = [];
-  const impl = vi.fn(async (url: string, init: any) => {
+  const impl = vi.fn(async (input: string | URL | Request, init?: any) => {
+    const url = String(input);
     calls.push({ method: init.method, url, headers: init.headers, body: init.body });
     const u = new URL(url);
     if (init.method === 'POST' && u.searchParams.has('uploads')) {
@@ -104,9 +105,9 @@ describe('s3Upload (SigV4 multipart)', () => {
 
   it('still surfaces the original error when the abort cleanup itself fails', async () => {
     let n = 0;
-    const impl = vi.fn(async (_url: string, init: any) => {
+    const impl = vi.fn(async (input: string | URL | Request, init?: any) => {
       n++;
-      if (init.method === 'POST' && _url.includes('uploads=')) return { status: 200, headers: { get: () => null }, text: async () => `<x>${xml('UploadId', 'u1')}</x>` } as unknown as Response;
+      if (init.method === 'POST' && String(input).includes('uploads=')) return { status: 200, headers: { get: () => null }, text: async () => `<x>${xml('UploadId', 'u1')}</x>` } as unknown as Response;
       if (init.method === 'PUT') return { status: 200, headers: { get: () => '"e"' }, text: async () => '' } as unknown as Response;
       if (init.method === 'POST') return { status: 200, headers: { get: () => null }, text: async () => '<Error><Code>x</Code></Error>' } as unknown as Response;
       throw new Error('network down during abort'); // DELETE (abort) fails

@@ -40,15 +40,16 @@ No bot wall has been observed; the headless flow works directly. The server logs
 
 ## Commands
 
-- `npm test` — vitest, all mocked, no network. Must stay green.
+- `npm test` — build, typecheck (`tsc -p tsconfig.test.json`, src AND tests), then vitest — all mocked, no network. Must stay green. CI runs `npm run test:coverage` (the same plus coverage).
 - `npm run test:watch` — vitest watch mode.
 - `npx vitest run tests/tools/<name>.test.ts` — run one tool test file.
 - `npx vitest run -t '<substring>'` — run one test by name.
-- `npm run build` — `tsc` typecheck + esbuild bundle → `dist/bundle.js`.
+- `npm run build` — `tsc` + `mcp-utils-bundle` (esbuild) → `dist/bundle.js`.
+- `npm run skills:check` — the generated `<!-- fleet:… -->` sections of `skills/skylight-mcp/SKILL.md` are current (`npx mcp-utils-skill-sections --write` after a build regenerates them).
 - `npm run dev` — runs `dist/index.js` with `--env-file=.env` (build first).
 - `SYNC_MANIFEST=1 npx vitest run tests/manifest-tools.test.ts` — regenerate `manifest.json`'s `tools` array from the registered server. `tests/manifest-tools.test.ts` fails whenever a tool is added, renamed or re-described without it (fleet-audit#1123).
 
-`vitest.config.ts` enforces **100% lines/branches/functions/statements** on `src/**` (excluding `src/index.ts`). Coverage gaps fail CI — write the failing test first, then the code.
+`vitest.config.ts` (`defineFleetConfig({ coverage100: true })`) enforces **100% lines/branches/functions/statements** on `src/**` (excluding `src/index.ts`). Coverage gaps fail CI — write the failing test first, then the code.
 
 ## Code layout
 
@@ -149,8 +150,9 @@ runner.
   pointing at `skylight_upload_slots` (when a blob store exists) or
   `image_inline`. Paths under `$MCP_DATA_DIR/uploads` are no longer accepted
   for photos; nothing could put a file there anyway.
-- **`skylight_upload_slots`** (read-only) mints signed PUT URLs with
-  `mintUploadSlot` and refuses a type the photo tools would refuse, so a bad
+- **`skylight_upload_slots`** (read-only) is the shared
+  `registerUploadSlotsTool` (`@chrischall/mcp-utils/export`): it mints signed
+  PUT URLs and refuses a type the photo tools would refuse, so a bad
   filename fails before the caller uploads anything. Without a blob store it
   refuses, naming `image_path` / `image_inline`.
 - **Inline is for small files.** mcp-host caps a request at ~9.9 MiB, so the
@@ -268,23 +270,10 @@ When verifying or fixing write tools: run `npm test` to confirm the mock-based t
 - Write a failing test before implementation (TDD). Tool tests live in `tests/tools/<name>.test.ts` and mock `SkylightClient.request`.
 - Auth tests mock `login()` and `refreshFn` at the module boundary — don't paste real cookies or tokens into tests.
 
-## Publishing constraints
+## Publishing and versioning
 
-The MCP Registry's [server.schema.json](https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json) caps `server.json`'s `description` at **100 characters**. Values over that fail `mcp-publisher publish` with HTTP 422. Check before committing:
+The registry's `server.json` description limit, the version-carrying files and release-please ownership of versions are fleet rules: see `docs/fleet-conventions.md` in [`chrischall/workflows`](https://github.com/chrischall/workflows). Here, `tests/version-sync.test.ts` and `tests/packaging.test.ts` enforce them; the version literal lives in `src/index.ts` (`// x-release-please-version`).
 
-**That cap is on the TOP-LEVEL `description` only** — the 422 names `body.description`, and it is the server's one-line summary. A per-variable description under `packages[].environmentVariables[]` resolves to the schema's `Input.description`, which declares no `maxLength`: the registry currently serves published ones over 300 characters. Do not shorten a variable's help text to satisfy this rule — that trades real documentation for a constraint that does not apply to it.
-
-```bash
-jq -r '.description | length' server.json
-```
-
-The other description fields (`manifest.json`) have no published length constraint.
-
-## Versioning
-
-Version appears in several places — all must match: `package.json`, `package-lock.json`, `src/index.ts` (the `createMcpServer({ version })` call, annotated with `// x-release-please-version`), `manifest.json`, `server.json`. The `tests/version-sync.test.ts` file asserts this. Don't bump manually unless explicitly asked — versioning is automated via release-please.
-
-<!-- pr-workflow:v3 -->
 ## Pull requests & release notes
 
 Fleet policy — Conventional-Commit PR titles, labels, the auto-review /

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { McpServer } from '@modelcontextprotocol/server';
+import { checkManifestRoster, listRegisteredTools } from '@chrischall/mcp-utils/test';
 import { registerFrameTools } from '../src/tools/frames.js';
 import { registerSettingsTools } from '../src/tools/settings.js';
 import { registerCalendarTools } from '../src/tools/calendars.js';
@@ -28,16 +30,10 @@ import { makeClient } from './tools/_setup.js';
  * After adding, renaming or re-describing a tool, regenerate with:
  *   SYNC_MANIFEST=1 npx vitest run tests/manifest-tools.test.ts
  */
-function registeredTools(): Array<{ name: string; description: string }> {
-  const tools: Array<{ name: string; description: string }> = [];
-  const server = {
-    registerTool: (name: string, cfg: { description?: string }) => {
-      tools.push({ name, description: cfg.description ?? '' });
-    },
-  } as never;
+async function registeredTools(): Promise<Array<{ name: string; description: string }>> {
   const { client } = makeClient();
   const get = async () => client;
-  for (const register of [
+  const tools = await listRegisteredTools([
     registerFrameTools,
     registerSettingsTools,
     registerCalendarTools,
@@ -53,17 +49,15 @@ function registeredTools(): Array<{ name: string; description: string }> {
     registerPhotoTools,
     registerHealthcheckTools,
     registerLoginTools,
-  ]) {
-    register(server, get as never);
-  }
-  return tools;
+  ].map((register) => (server: McpServer) => register(server, get as never)));
+  return tools.map((t) => ({ name: t.name, description: t.description ?? '' }));
 }
 
 const manifestPath = join(__dirname, '..', 'manifest.json');
 
 describe('manifest.json tools', () => {
-  it('lists exactly the tools the server registers, with their descriptions', () => {
-    const expected = registeredTools();
+  it('lists exactly the tools the server registers, with their descriptions', async () => {
+    const expected = await registeredTools();
     const raw = readFileSync(manifestPath, 'utf8');
     const manifest = JSON.parse(raw) as { tools?: unknown };
     if (process.env.SYNC_MANIFEST === '1') {
@@ -73,7 +67,9 @@ describe('manifest.json tools', () => {
     expect(manifest.tools).toEqual(expected);
   });
 
-  it('covers the whole surface (guards against a registrar being dropped here)', () => {
-    expect(registeredTools()).toHaveLength(116);
+  it('covers the whole surface (guards against a registrar being dropped here)', async () => {
+    const tools = await registeredTools();
+    expect(tools).toHaveLength(116);
+    expect(checkManifestRoster({ root: join(__dirname, '..'), registered: tools })).toEqual([]);
   });
 });

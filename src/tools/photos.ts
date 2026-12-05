@@ -1,16 +1,12 @@
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import type { McpServer, ServerContext } from '@modelcontextprotocol/server';
-import { expandPath, McpToolError } from '@chrischall/mcp-utils';
+import { expandPath } from '@chrischall/mcp-utils';
 import {
-  blobStoreFromEnv,
   inlineFileSchema,
-  MAX_UPLOAD_FILES,
-  mintUploadSlot,
+  registerUploadSlotsTool,
   resolveUploadSource,
-  uploadSlotRequestSchema,
   type InlineFile,
-  type UploadSlotRequest,
   type UploadSource,
 } from '@chrischall/mcp-utils/export';
 import { apiPath, textContent, flattenJsonApi, pruneUndefined, frameScoped, idArrayParam, type GetClient, type JsonApiDoc } from './_shared.js';
@@ -131,42 +127,16 @@ async function uploadFile(
 }
 
 export function registerPhotoTools(server: McpServer, getClient: GetClient) {
-  server.registerTool(
-    SLOT_TOOL,
-    {
-      description: `Hosted deployments (the claude.ai connector): get signed upload URLs so skylight_upload_photo / skylight_import_events_from_photo can take a photo or video the server cannot read from your disk. For each file returns {blobKey, uploadUrl, curl, expiresAt}: PUT the file to uploadUrl with exactly the Content-Type shown (the curl does it), then call the photo tool with image_blob_key set to blobKey. Types: jpg, jpeg, png, heic, gif, webp, mp4, mov (max 200 MiB). Writes nothing to Skylight; each URL is a credential to write that one upload and expires in 30 minutes. Refused when this server has no blob store (a local install: pass image_path instead). Up to ${MAX_UPLOAD_FILES} files per call.`,
-      inputSchema: z.object({
-        files: z.array(uploadSlotRequestSchema).min(1).max(MAX_UPLOAD_FILES).describe('One entry per file to upload: {filename, mimeType?}. The filename (a bare name, no path) is what Skylight will see; its extension sets the type when mimeType is omitted.'),
-      }),
-      // Signs URLs locally: changes nothing on Skylight. The URLs it returns
-      // point at mcp-host's blob store, which is why it is still open-world.
-      annotations: { readOnlyHint: true, openWorldHint: true },
-      _meta: familyMeta('lookup', { aliases: ['upload url', 'photo upload'] }),
-    },
-    async ({ files }: { files: UploadSlotRequest[] }) => {
-      const store = blobStoreFromEnv();
-      if (!store) {
-        throw new McpToolError(
-          `${SLOT_TOOL} needs the blob store a hosted deployment provides, and this server has no blob store. `
-          + 'Pass image_path (a local file) or image_inline (base64) to skylight_upload_photo / skylight_import_events_from_photo instead.',
-          { kind: 'unknown' },
-        );
-      }
-      const slots = files.map((req) => mintUploadSlot(store, req));
-      for (const slot of slots) {
-        if (!ALLOWED_MIME.includes(slot.mimeType)) {
-          throw new McpToolError(
-            `${slot.filename}: ${slot.mimeType} is not accepted here (accepted: ${ALLOWED_MIME.join(', ')}). Name the file with its real extension or pass mimeType.`,
-            { kind: 'unknown' },
-          );
-        }
-      }
-      return textContent({
-        slots,
-        next: 'PUT each file to its uploadUrl with exactly its Content-Type (run the curl, replacing the <path to …> placeholder), then call skylight_upload_photo or skylight_import_events_from_photo with image_blob_key set to that slot\'s blobKey.',
-      });
-    },
-  );
+  // Signs URLs locally: changes nothing on Skylight. The URLs it returns point
+  // at mcp-host's blob store, which is why it is still open-world.
+  registerUploadSlotsTool(server, {
+    name: SLOT_TOOL,
+    consumers: 'skylight_upload_photo / skylight_import_events_from_photo (`image_blob_key`)',
+    allowedMime: ALLOWED_MIME,
+    maxBytes: MAX_PHOTO_BYTES,
+    noStoreHint: 'Pass image_path (a local file) or image_inline (base64) to skylight_upload_photo / skylight_import_events_from_photo instead.',
+    _meta: familyMeta('lookup', { aliases: ['upload url', 'photo upload'] }),
+  });
 
   const uploadPhoto = frameScoped(getClient, async (c, f, { src, caption, frame_ids }: { src: UploadSource; caption?: string; frame_ids?: Array<string | number>; frameId?: string }) => {
     const { bucket, key, etag, ext } = await uploadFile(c, src);

@@ -350,7 +350,7 @@ describe('skylight_upload_slots', () => {
     expect(out.slots[0].uploadUrl.startsWith(`${BLOB_BASE}/uploads/`)).toBe(true);
     expect(out.slots[0].curl).toContain("Content-Type: image/jpeg");
     expect(out.slots[1].mimeType).toBe('video/quicktime');
-    expect(out.next).toMatch(/image_blob_key/);
+    expect(out.maxBytes).toBe(200 * 1024 * 1024);
     // Minting is signing: nothing reaches Skylight or the store.
     expect(request).not.toHaveBeenCalled();
     expect(blobCalls).toEqual([]);
@@ -358,8 +358,8 @@ describe('skylight_upload_slots', () => {
 
   it('refuses clearly when there is no blob store (a local install)', async () => {
     const { tools } = harness();
-    await expect(tools.skylight_upload_slots({ files: [{ filename: 'pic.jpg' }] }))
-      .rejects.toThrow(/no blob store.*image_path.*image_inline/s);
+    const err = await tools.skylight_upload_slots({ files: [{ filename: 'pic.jpg' }] }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ message: expect.stringMatching(/no blob store/), hint: expect.stringMatching(/image_path.*image_inline/s) });
   });
 
   it('refuses a slot for a type the photo tools will not accept', async () => {

@@ -1,4 +1,4 @@
-import { EdgeBlockedError } from '@chrischall/mcp-utils';
+import { EdgeBlockedError, messageOf } from '@chrischall/mcp-utils';
 import { loadAccount, NO_ENV_CONFIG_MARKER } from './config.js';
 
 /** Unreachable via `loadAccount`; kept so the type narrowing is honest. */
@@ -79,7 +79,7 @@ export async function resolveAuth(
           'A refresh token is single-use: Skylight rotates it on every refresh, so if this one was already spent ' +
           '(by an earlier start whose token cache was disabled or unwritable, or by another host sharing it) it cannot work again. ' +
           'Supply a fresh token, or set SKYLIGHT_EMAIL and SKYLIGHT_PASSWORD so a new one can be minted automatically. ' +
-          `(upstream: ${err instanceof Error ? err.message : String(err)})`,
+          `(upstream: ${messageOf(err)})`,
       );
     }
   };
@@ -144,7 +144,7 @@ async function probeCacheWritable(persistence: StatePersistence<BearerTokens>): 
     await persistence.save(PROBE_RECORD);
   } catch (err) {
     throw new Error(
-      `Skylight token cache is not writable (${err instanceof Error ? err.message : String(err)}), so ` +
+      `Skylight token cache is not writable (${messageOf(err)}), so ` +
         'SKYLIGHT_REFRESH_TOKEN was NOT spent: Skylight rotates it on first use, and the rotated token could not be ' +
         'kept. Fix the token cache location (MCP_DATA_DIR / SKYLIGHT_TOKEN_FILE), or set SKYLIGHT_EMAIL and ' +
         'SKYLIGHT_PASSWORD so a new token can be minted.',

@@ -5,7 +5,7 @@ import {
   type BearerTokens,
   type StatePersistence,
 } from '@chrischall/mcp-utils/session';
-import { parseBoolEnv } from '@chrischall/mcp-utils';
+import { messageOf, parseBoolEnv } from '@chrischall/mcp-utils';
 
 /** The credentials a cached token was minted from. */
 /**
@@ -89,7 +89,7 @@ export function createTokenPersistence(
  * stderr only; stdout is the JSON-RPC channel.
  */
 export function reportCacheWriteFailure(err: unknown, opts: { refreshTokenOnly?: boolean } = {}): void {
-  const detail = err instanceof Error ? err.message : String(err);
+  const detail = messageOf(err);
   const where = `[skylight-mcp] could not cache the OAuth tokens at ${tokenStorePath()} (${detail})`;
   if (opts.refreshTokenOnly) {
     console.error(

@@ -774,7 +774,7 @@ describe('login', () => {
         json: async () => JSON.parse(page),
       } as unknown as Response;
     });
-    const err = await login({ authBaseUrl: AUTH_BASE, email: 'a@b.com', password: 'pw' }, httpFetch).catch((e: unknown) => e as Error);
+    const err = (await login({ authBaseUrl: AUTH_BASE, email: 'a@b.com', password: 'pw' }, httpFetch).catch((e: unknown) => e)) as Error;
     expect(err).not.toBeInstanceOf(SyntaxError);
     expect(err.message).toMatch(new RegExp(`^Skylight token request failed \\(HTTP ${status}\\)`));
     expect(err.message).not.toContain('ya29.a0Ad52N3-LEAKED-TOKEN');

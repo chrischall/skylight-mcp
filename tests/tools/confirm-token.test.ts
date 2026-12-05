@@ -97,7 +97,7 @@ beforeEach(() => {
   s3UploadMock.mockReset().mockResolvedValue('"etag"');
   vetMock.mockReset().mockImplementation(async (p: string) => {
     const ext = extname(p).slice(1).toLowerCase();
-    return { resolved: `/abs${p}`, ext, mime: STUB_MIME[ext]!, size: 8 };
+    return { resolved: `/abs${p}`, ext, mime: STUB_MIME[ext]!, size: 8, allowedRoots: [] };
   });
 });
 

@@ -1,9 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
   CookieJar,
-  EdgeBlockedError,
+  assertNotEdgeBlocked,
   createOAuth2Refresher,
-  detectEdgeBlock,
   truncateErrorMessage,
 } from '@chrischall/mcp-utils';
 
@@ -62,7 +61,7 @@ function createPkcePair(): { verifier: string; challenge: string } {
 // ---------------------------------------------------------------------------
 
 /**
- * Throw {@link EdgeBlockedError} when a CDN/WAF refusal page answered instead
+ * Throw `EdgeBlockedError` when a CDN/WAF refusal page answered instead
  * of Skylight. Such a page arrives as a 4xx with no CSRF token, no code and no
  * token JSON, so each auth step would otherwise blame the credential or the
  * login contract — and a refresh grant read as "revoked" makes TokenManager
@@ -71,8 +70,7 @@ function createPkcePair(): { verifier: string; challenge: string } {
  */
 function throwIfEdgeBlocked(res: Response, body: string, method: string, path: string): void {
   if (res.status < 400) return;
-  const edge = detectEdgeBlock({ body, headers: res.headers, status: res.status });
-  if (edge) throw new EdgeBlockedError(res.status, edge.vendor, { service: 'Skylight', method, path });
+  assertNotEdgeBlocked({ body, headers: res.headers, status: res.status }, { service: 'Skylight', method, path });
 }
 
 /** A response body for scanning, without consuming the caller's copy. */

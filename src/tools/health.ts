@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { registerCredentialHealthcheckTool } from '@chrischall/mcp-utils/healthcheck';
+import { messageOf } from '@chrischall/mcp-utils';
 import { loadAccount as defaultLoadAccount, NO_ENV_CONFIG_MARKER, type Account } from '../config.js';
 import type { GetClient } from './_shared.js';
 import { VERIFICATION_CODE_MARKER } from '../auth-session-login.js';
@@ -35,7 +36,7 @@ function credentialSource(account: Account): string {
  * classification rather than being guessed at.
  */
 export function classifySkylightError(err: unknown): { kind: string; hint?: string } | undefined {
-  const msg = err instanceof Error ? err.message : String(err);
+  const msg = messageOf(err);
 
   if (msg.includes(NO_ENV_CONFIG_MARKER)) {
     return { kind: 'no_credential' };

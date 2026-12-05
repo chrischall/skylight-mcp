@@ -1,5 +1,6 @@
 {
-  "dxt_version": "0.1",
+  "$schema": "https://raw.githubusercontent.com/anthropics/dxt/main/dist/mcpb-manifest.schema.json",
+  "manifest_version": "0.3",
   "name": "skylight-mcp",
   "version": "1.8.0",
   "description": "Skylight Calendar MCP — read/write family calendar events, chores, rewards, and shared lists via Claude. Auth via email+password.",
@@ -23,6 +24,16 @@
         "SKYLIGHT_UPLOAD_DIR": "${user_config.skylight_upload_dir}",
         "SKYLIGHT_TOKEN_CACHE": "${user_config.skylight_token_cache}"
       }
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=22.5.0"
     }
   },
   "user_config": {
@@ -520,7 +531,7 @@
     },
     {
       "name": "skylight_upload_slots",
-      "description": "Hosted deployments (the claude.ai connector): get signed upload URLs so skylight_upload_photo / skylight_import_events_from_photo can take a photo or video the server cannot read from your disk. For each file returns {blobKey, uploadUrl, curl, expiresAt}: PUT the file to uploadUrl with exactly the Content-Type shown (the curl does it), then call the photo tool with image_blob_key set to blobKey. Types: jpg, jpeg, png, heic, gif, webp, mp4, mov (max 200 MiB). Writes nothing to Skylight; each URL is a credential to write that one upload and expires in 30 minutes. Refused when this server has no blob store (a local install: pass image_path instead). Up to 10 files per call."
+      "description": "Get signed upload URLs for files this server cannot read from your disk (a hosted/remote connection). For each file, PUT its bytes to `uploadUrl` with exactly the returned Content-Type (the `curl` field is a ready command), then pass the slot's `blobKey` to skylight_upload_photo / skylight_import_events_from_photo (`image_blob_key`). Each URL expires in 30 minutes. Accepted types: image/jpeg, image/png, image/heic, image/gif, image/webp, video/mp4, video/quicktime. Files over 200 MiB are refused when used. Uploads nothing upstream by itself. Only available on a deployment with a blob store."
     },
     {
       "name": "skylight_upload_photo",
