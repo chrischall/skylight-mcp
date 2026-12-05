@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
+import type { McpServer } from '@modelcontextprotocol/server';
+import { annotationProblems, listRegisteredTools, type ListedTool } from '@chrischall/mcp-utils/test';
 import { registerFrameTools } from '../src/tools/frames.js';
 import { registerSettingsTools } from '../src/tools/settings.js';
 import { registerCalendarTools } from '../src/tools/calendars.js';
@@ -26,19 +28,17 @@ import { makeClient } from './tools/_setup.js';
  * invisible: an absent `readOnlyHint` is not "unknown" to a host that reads
  * annotations, it is indistinguishable from a tool nobody has classified.
  *
- * So this reads the REGISTERED config rather than a hand-kept list, the same
- * posture as `skill-gate-table.test.ts`.
+ * So this reads the SERVED tool list (`listRegisteredTools`, over a real MCP
+ * client) rather than a hand-kept list, the same posture as
+ * `skill-gate-table.test.ts`. The fleet rules themselves are
+ * `annotationProblems` from the mcp-utils test kit; the pins below are this
+ * server's own decisions.
  */
-function registeredAnnotations(): Record<string, Ann | undefined> {
-  const seen: Record<string, Ann | undefined> = {};
-  const server = {
-    registerTool: (name: string, cfg: { annotations?: Ann }) => {
-      seen[name] = cfg.annotations;
-    },
-  } as never;
+let served: ListedTool[];
+beforeAll(async () => {
   const { client } = makeClient();
   const get = async () => client;
-  for (const register of [
+  served = await listRegisteredTools([
     registerFrameTools,
     registerSettingsTools,
     registerCalendarTools,
@@ -53,10 +53,11 @@ function registeredAnnotations(): Record<string, Ann | undefined> {
     registerAiTools,
     registerPhotoTools,
     registerLoginTools,
-  ]) {
-    register(server, get as never);
-  }
-  return seen;
+  ].map((register) => (server: McpServer) => register(server, get as never)));
+});
+
+function registeredAnnotations(): Record<string, Ann | undefined> {
+  return Object.fromEntries(served.map((t) => [t.name, t.annotations as Ann | undefined]));
 }
 
 interface Ann { readOnlyHint?: unknown; destructiveHint?: unknown; openWorldHint?: unknown }
@@ -68,33 +69,8 @@ describe('every tool declares whether it is a read', () => {
     expect(Object.keys(registeredAnnotations())).toHaveLength(115);
   });
 
-  it('sets an explicit boolean readOnlyHint on all of them', () => {
-    const missing = Object.entries(registeredAnnotations())
-      .filter(([, a]) => typeof a?.readOnlyHint !== 'boolean')
-      .map(([name]) => name);
-    expect(missing).toEqual([]);
-  });
-
-  // The readOnlyHint check above cannot see the other half. `destructiveHint`
-  // DEFAULTS TO TRUE whenever readOnlyHint is false, so a new write tool that
-  // forgets to declare it is published as destructive and nothing fails — a
-  // considered `false` and a forgotten one leave identical annotations.
-  //
-  // The whole point of #190 was that a client which alarms on every write has
-  // said nothing, so the invariant worth pinning is that each write CHOOSES.
-  it('sets an explicit boolean destructiveHint on every write', () => {
-    const undeclared = Object.entries(registeredAnnotations())
-      .filter(([, a]) => a?.readOnlyHint === false && typeof a?.destructiveHint !== 'boolean')
-      .map(([name]) => name);
-    expect(undeclared).toEqual([]);
-  });
-
-  it('never lets a read claim to be destructive', () => {
-    // The cheap direction to get wrong, and invisible without asking.
-    const contradictory = Object.entries(registeredAnnotations())
-      .filter(([, a]) => a?.readOnlyHint === true && a?.destructiveHint === true)
-      .map(([name]) => name);
-    expect(contradictory).toEqual([]);
+  it('meets the fleet annotation rules (explicit readOnly/openWorld, every write chooses destructive, no destructive reads)', () => {
+    expect(annotationProblems(served)).toEqual([]);
   });
 
   it('holds the destructive set at its measured size', () => {

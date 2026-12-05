@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { briefLine } from '@chrischall/mcp-utils';
-import { createTestHarness, type TestHarness } from '@chrischall/mcp-utils/test';
+import { createTestHarness, expectMintHintContract, mintHintReport, type TestHarness } from '@chrischall/mcp-utils/test';
 import { registerFrameTools } from '../src/tools/frames.js';
 import { registerSettingsTools } from '../src/tools/settings.js';
 import { registerCalendarTools } from '../src/tools/calendars.js';
@@ -32,11 +32,6 @@ type Listed = {
   _meta?: { mint?: Record<string, any> };
 };
 
-const DOMAINS = ['school', 'home', 'work', 'family', 'health', 'money', 'travel', 'food'];
-const INTENTS = ['whats-new', 'whats-due', 'whats-on', 'lookup', 'turn-on-off', 'send', 'change', 'other'];
-const CANONICAL_INTENTS = ['whats-new', 'whats-due', 'whats-on'];
-const KEYS = ['domain', 'intent', 'canonical', 'subject', 'when', 'aliases'];
-
 let h: TestHarness | undefined;
 afterEach(async () => { await h?.close(); h = undefined; });
 
@@ -67,55 +62,18 @@ const tool = (tools: Listed[], name: string) => {
 };
 
 describe('_meta.mint hints on the served tool list', () => {
-  it('every tool except the healthcheck carries domain "family" and a valid intent, in the contract shape', async () => {
+  it('meets the mint-hint contract: every tool but the healthcheck in the family group', async () => {
     const tools = await served();
     expect(tools.length).toBe(116);
-    for (const t of tools) {
-      if (t.name === 'skylight_healthcheck') continue; // registered by mcp-utils, which takes no _meta
-      const m = t._meta?.mint;
-      expect(m, t.name).toBeDefined();
-      expect(Object.keys(m!).filter((k) => !KEYS.includes(k)), t.name).toEqual([]);
-      expect(DOMAINS).toContain(m!.domain);
-      expect(m!.domain, t.name).toBe('family');
-      expect(INTENTS, t.name).toContain(m!.intent);
-    }
+    expectMintHintContract(tools, { prefix: 'skylight', domain: 'family' });
   });
 
-  it('canonical only on read-only whats-new/due/on tools, at most one per intent', async () => {
-    const tools = await served();
-    const seen: Record<string, string[]> = {};
-    for (const t of tools) {
-      const m = t._meta?.mint;
-      if (!m?.canonical) continue;
-      expect(m.canonical, t.name).toBe(true);
-      expect(t.annotations?.readOnlyHint, t.name).toBe(true);
-      expect(CANONICAL_INTENTS, t.name).toContain(m.intent);
-      (seen[m.intent] ??= []).push(t.name);
-    }
-    for (const [intent, names] of Object.entries(seen)) expect(names.length, intent).toBe(1);
-    expect(seen).toEqual({ 'whats-on': ['skylight_list_events'], 'whats-due': ['skylight_list_chores'] });
-  });
-
-  it('aliases are ≤ 8, lowercase, ≤ 40 chars; subject and when name real arguments', async () => {
-    for (const t of await served()) {
-      const m = t._meta?.mint;
-      if (!m) continue;
-      const props = t.inputSchema.properties ?? {};
-      if (m.aliases) {
-        expect(Array.isArray(m.aliases), t.name).toBe(true);
-        expect(m.aliases.length, t.name).toBeLessThanOrEqual(8);
-        for (const a of m.aliases) {
-          expect(a.length, `${t.name}: ${a}`).toBeLessThanOrEqual(40);
-          expect(a, t.name).toBe(a.toLowerCase());
-        }
-      }
-      if (m.subject !== undefined) expect(props, t.name).toHaveProperty(m.subject);
-      if (m.when !== undefined) {
-        expect(Object.keys(m.when).sort(), t.name).toEqual(['end', 'start']);
-        expect(props, t.name).toHaveProperty(m.when.start);
-        expect(props, t.name).toHaveProperty(m.when.end);
-      }
-    }
+  it('marks exactly one canonical read per intent: events (whats-on) and chores (whats-due)', async () => {
+    const report = mintHintReport(await served(), { prefix: 'skylight', domain: 'family' });
+    expect(report.canonical.sort()).toEqual(['skylight_list_chores', 'skylight_list_events']);
+    expect(report.byIntent['whats-on']).toEqual(['skylight_list_events']);
+    expect(report.byIntent['whats-due']).toEqual(['skylight_list_chores']);
+    expect(report.byIntent['whats-new']).toBeUndefined();
   });
 
   it('the canonical reads take their date range as `when`, offer view: brief, and name no subject', async () => {
