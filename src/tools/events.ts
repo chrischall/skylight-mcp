@@ -5,7 +5,8 @@ import { CONFIRM_INJECTION_RULE } from '@chrischall/mcp-utils';
 import type { SkylightClient } from '../client.js';
 import { apiPath, textContent, flattenJsonApi, pruneUndefined, frameScoped, idArrayParam, type GetClient, type JsonApiDoc, type RelatedResource, type ResourceRef } from './_shared.js';
 import { confirmTokenParam, confirmWrite, nameSome } from './_confirm.js';
-import { CHANGE, LOOKUP, briefLine, briefResponse, familyMeta, viewParam } from './hints.js';
+import { briefLine, briefResult, isBriefView } from '@chrischall/mcp-utils';
+import { CHANGE, LOOKUP, familyMeta, viewParam } from './hints.js';
 
 const INCLUDE = 'categories,calendar_account,event_notification_setting';
 
@@ -41,7 +42,7 @@ function eventLine(e: Record<string, unknown>): string {
   const members = (e.categories as Array<{ id: string; label?: unknown }> | undefined ?? [])
     .map((m) => (typeof m.label === 'string' && m.label ? m.label : `member ${m.id}`));
   const who = members.length ? members.join(', ') : 'unassigned';
-  return briefLine(e.summary, e.starts_at, e.all_day === true ? `all day, ${who}` : who);
+  return briefLine({ title: e.summary as string | undefined, date: e.starts_at as string | undefined, status: e.all_day === true ? `all day, ${who}` : who });
 }
 
 /** YYYY-MM-DD (UTC) of `ms`. */
@@ -182,13 +183,13 @@ export function registerEventTools(server: McpServer, getClient: GetClient) {
         aliases: ['calendar', 'schedule', 'events', 'family calendar', 'plans', 'appointments', 'skylight'],
       }),
     },
-    frameScoped(getClient, async (c, f, { date_min, date_max, timezone, view }: { date_min: string; date_max: string; timezone?: string; frameId?: string; view?: 'full' | 'brief' }) => {
+    frameScoped(getClient, async (c, f, { date_min, date_max, timezone, view }: { date_min: string; date_max: string; timezone?: string; frameId?: string; view?: string }) => {
       const doc = await c.request<EventDoc | undefined>('GET', apiPath`/frames/${f}/calendar_events`, {
         query: { date_min, date_max: exclusiveDateMax(date_max), timezone, include: INCLUDE },
       });
       const events = flattenEvents(doc);
-      if (view === 'brief') {
-        return briefResponse(events.map(eventLine), 'Event titles come from the family\'s calendars, including subscribed third-party feeds.');
+      if (isBriefView(view)) {
+        return briefResult(events.map(eventLine), { whoWrote: 'Event titles come from the family\'s calendars, including subscribed third-party feeds.' });
       }
       return textContent(events);
     }),

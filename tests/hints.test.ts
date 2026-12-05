@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { briefLine } from '@chrischall/mcp-utils';
 import { createTestHarness, type TestHarness } from '@chrischall/mcp-utils/test';
 import { registerFrameTools } from '../src/tools/frames.js';
 import { registerSettingsTools } from '../src/tools/settings.js';
@@ -258,18 +259,16 @@ describe('brief edge cases', () => {
   });
 
   it('cuts an escaped title as part of the whole line, keeping the line within 120 chars', async () => {
-    const { briefLine } = await import('../src/tools/hints.js');
-    const line = briefLine(`-- ${'z'.repeat(200)}`, '2026-11-05', 'pending');
+    const line = briefLine({ title: `-- ${'z'.repeat(200)}`, date: '2026-11-05', status: 'pending' });
     expect(line.length).toBe(120);
     expect(line.startsWith('\\-- z')).toBe(true);
     expect(line.endsWith('… — 2026-11-05 — pending')).toBe(true);
   });
 
   it('keeps a line within 120 chars even when the tail alone would overflow', async () => {
-    const { briefLine } = await import('../src/tools/hints.js');
-    const line = briefLine('Carpool', '2026-11-05', 'y'.repeat(200));
+    const line = briefLine({ title: 'Carpool', date: '2026-11-05', status: 'y'.repeat(200) });
     expect(line.length).toBe(120);
     expect(line.endsWith('…')).toBe(true);
-    expect(briefLine('Carpool', undefined, 'pending')).toBe('Carpool — no date — pending');
+    expect(briefLine({ title: 'Carpool', status: 'pending' })).toBe('Carpool — no date — pending');
   });
 });

@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { McpServer, ServerContext } from '@modelcontextprotocol/server';
 import { apiPath, textContent, flattenJsonApi, pruneUndefined, frameScoped, idParam, idArrayParam, type GetClient, type JsonApiDoc, type RelatedResource, type RelatedDoc, flattenRewards, inlineRelationshipId } from './_shared.js';
 import { affectsMultipleOccurrences, confirmTokenParam, confirmWrite, framePath } from './_confirm.js';
-import { CHANGE, LOOKUP, briefLine, briefResponse, familyMeta, viewParam } from './hints.js';
+import { briefLine, briefResult, isBriefView } from '@chrischall/mcp-utils';
+import { CHANGE, LOOKUP, familyMeta, viewParam } from './hints.js';
 
 
 /**
@@ -44,7 +45,7 @@ function flattenChores(doc: RelatedDoc): unknown {
 function choreLine(ch: Record<string, unknown>): string {
   const day = typeof ch.start === 'string' && ch.start ? ch.start : undefined;
   const at = day && typeof ch.start_time === 'string' && ch.start_time ? `${day}T${ch.start_time}` : day;
-  return briefLine(ch.summary, at, typeof ch.status === 'string' && ch.status ? ch.status : 'no status');
+  return briefLine({ title: ch.summary as string | undefined, date: at, status: typeof ch.status === 'string' && ch.status ? ch.status : 'no status' });
 }
 
 export function registerChoreTools(server: McpServer, getClient: GetClient) {
@@ -67,18 +68,18 @@ export function registerChoreTools(server: McpServer, getClient: GetClient) {
         aliases: ['chores', 'chore chart', 'routines', 'kids chores', 'to do', 'skylight'],
       }),
     },
-    frameScoped(getClient, async (c, f, { after, before, include_up_for_grabs, include_late, view }: { after: string; before: string; include_up_for_grabs?: boolean; include_late?: boolean; frameId?: string; view?: 'full' | 'brief' }) => {
+    frameScoped(getClient, async (c, f, { after, before, include_up_for_grabs, include_late, view }: { after: string; before: string; include_up_for_grabs?: boolean; include_late?: boolean; frameId?: string; view?: string }) => {
       const query: Record<string, string> = { after, before, include_up_for_grabs: String(include_up_for_grabs ?? true) };
       if (include_late !== undefined) query.include_late = String(include_late);
       const doc = await c.request<RelatedDoc | undefined>('GET', apiPath`/frames/${f}/chores`, { query });
-      if (view === 'brief') {
-        const who = 'Chore titles are written by members of the Skylight frame.';
+      if (isBriefView(view)) {
+        const whoWrote = 'Chore titles are written by members of the Skylight frame.';
         const rows = doc ? doc.data : [];
         if (!Array.isArray(rows)) {
           // An envelope we do not recognise is reported, never answered as an empty list.
-          return briefResponse(['-- error: Skylight answered the chores read in an unrecognised shape; ask again without view: brief.'], who);
+          return briefResult([], { whoWrote, errors: ['Skylight answered the chores read in an unrecognised shape; ask again without view: brief.'] });
         }
-        return briefResponse(rows.map((r) => choreLine(flattenChore(r))), who);
+        return briefResult(rows.map((r) => choreLine(flattenChore(r))), { whoWrote });
       }
       return doc ? textContent(flattenChores(doc)) : textContent([]);
     }),
