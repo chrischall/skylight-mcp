@@ -1,5 +1,6 @@
 {
-  "dxt_version": "0.1",
+  "$schema": "https://raw.githubusercontent.com/anthropics/dxt/main/dist/mcpb-manifest.schema.json",
+  "manifest_version": "0.3",
   "name": "skylight-mcp",
   "version": "1.8.0",
   "description": "Skylight Calendar MCP — read/write family calendar events, chores, rewards, and shared lists via Claude. Auth via email+password.",
@@ -23,6 +24,16 @@
         "SKYLIGHT_UPLOAD_DIR": "${user_config.skylight_upload_dir}",
         "SKYLIGHT_TOKEN_CACHE": "${user_config.skylight_token_cache}"
       }
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=22.5.0"
     }
   },
   "user_config": {
