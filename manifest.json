@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/anthropics/dxt/main/dist/mcpb-manifest.schema.json",
   "manifest_version": "0.3",
   "name": "skylight-mcp",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Skylight Calendar MCP — read/write family calendar events, chores, rewards, and shared lists via Claude. Auth via email+password.",
   "author": {
     "name": "Claude Code (AI)"
