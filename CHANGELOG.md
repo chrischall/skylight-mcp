@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.2](https://github.com/chrischall/skylight-mcp/compare/v1.8.1...v1.8.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#305](https://github.com/chrischall/skylight-mcp/issues/305)) ([e605a94](https://github.com/chrischall/skylight-mcp/commit/e605a94a320f47f60c6a470d72bd033cea0f0a89))
+* **deps:** bump the MCP SDK to 2.6.0 ([#307](https://github.com/chrischall/skylight-mcp/issues/307)) ([939ec8e](https://github.com/chrischall/skylight-mcp/commit/939ec8ec916894ed13e8d71e64ca4448df45c773))
+
 ## [1.8.1](https://github.com/chrischall/skylight-mcp/compare/v1.8.0...v1.8.1) (2026-12-19)
 
 
